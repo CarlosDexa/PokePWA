@@ -1,9 +1,34 @@
+// src/App.js
 import React, { useEffect, useMemo, useState } from "react";
 import {
   FaSearch, FaHeart, FaFistRaised, FaShieldAlt, FaMagic, FaTachometerAlt, FaBalanceScale,
 } from "react-icons/fa";
 import { GiWeightScale, GiStraightPipe } from "react-icons/gi";
 import "./App.css";
+
+/* =========================
+   Colores y degradados por tipo
+   ========================= */
+const TYPE_GRADIENTS = {
+  normal: ["#CFCFC4", "#A8A77A"],
+  fire: ["#FF9A00", "#EE8130"],
+  water: ["#56CCF2", "#2F80ED"],
+  electric: ["#FBD72B", "#F7D02C"],
+  grass: ["#6EE7B7", "#7AC74C"],
+  ice: ["#B2FEFA", "#96D9D6"],
+  fighting: ["#F5576C", "#C22E28"],
+  poison: ["#C471ED", "#A33EA1"],
+  ground: ["#F1E0B8", "#E2BF65"],
+  flying: ["#C3DAFE", "#A98FF3"],
+  psychic: ["#FF758C", "#F95587"],
+  bug: ["#D4FC79", "#A6B91A"],
+  rock: ["#FAD7A1", "#B6A136"],
+  ghost: ["#B8B3E9", "#735797"],
+  dragon: ["#A18CD1", "#6F35FC"],
+  dark: ["#A2836E", "#705746"],
+  steel: ["#DADFE8", "#B7B7CE"],
+  fairy: ["#FBC2EB", "#D685AD"],
+};
 
 const TYPE_COLORS = {
   normal: "#A8A77A",
@@ -26,6 +51,14 @@ const TYPE_COLORS = {
   fairy: "#D685AD",
 };
 
+const getCardStyleByType = (type) => {
+  const [from, to] = TYPE_GRADIENTS[type] || ["#ffffff", "#fafafa"];
+  return { background: `linear-gradient(160deg, ${from} 0%, ${to} 100%)` };
+};
+
+/* =========================
+   Iconos para stats
+   ========================= */
 const STAT_ICONS = {
   hp: <FaHeart />,
   attack: <FaFistRaised />,
@@ -35,6 +68,9 @@ const STAT_ICONS = {
   speed: <FaTachometerAlt />,
 };
 
+/* =========================
+   Subcomponentes UI
+   ========================= */
 function TypeBadge({ type }) {
   const color = TYPE_COLORS[type] || "#888";
   return (
@@ -69,6 +105,9 @@ function StatRow({ name, value }) {
   );
 }
 
+/* =========================
+   App
+   ========================= */
 function App() {
   const [pokemons, setPokemons] = useState([]);
   const [nextUrl, setNextUrl] = useState(null);
@@ -76,11 +115,49 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(null); // selección actual
+  const [selected, setSelected] = useState(null);
 
   const API_BASE = "https://pokeapi.co/api/v2/pokemon?limit=20";
 
-  // Cargar Pokémon (con detalles suficientes para stats)
+  // Registrar Service Worker (si no lo registraste en index.js)
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .register("/service-worker.js")
+        .catch((e) => console.error("SW register error:", e));
+    }
+  }, []);
+
+  // Pedir permiso para notificaciones
+  const pedirPermiso = async () => {
+    if (!("Notification" in window)) {
+      alert("Tu navegador no soporta notificaciones.");
+      return;
+    }
+    const permiso = await Notification.requestPermission();
+    if (permiso === "granted") {
+      new Notification("¡Permiso concedido!", {
+        body: "Recibirás alertas cuando consultes Pokémon.",
+        icon: "/icon.png",
+      });
+    }
+  };
+
+  // Notificación local vía Service Worker
+  const notificarConsulta = (pokemon) => {
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        title: "Pokémon consultado 🧩",
+        options: {
+          body: `Has consultado a ${pokemon.name.toUpperCase()}`,
+          icon: pokemon.image,
+          vibrate: [200, 100, 200],
+        },
+      });
+    }
+  };
+
+  // Cargar Pokémon con detalles
   const fetchPokemons = async (url = API_BASE) => {
     try {
       setLoading(true);
@@ -145,7 +222,7 @@ function App() {
     return pokemons.filter((p) => p.name.toLowerCase().includes(term));
   }, [pokemons, search]);
 
-  // cerrar modal con ESC
+  // Cerrar modal con ESC
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && setSelected(null);
     window.addEventListener("keydown", onKey);
@@ -155,6 +232,11 @@ function App() {
   return (
     <div className="App">
       <h1>Pokédex React ⚡</h1>
+
+      {/* Botón para activar notificaciones */}
+      <div style={{ marginBottom: 10 }}>
+        <button onClick={pedirPermiso}>🔔 Activar Notificaciones</button>
+      </div>
 
       {/* Buscador con ícono */}
       <div className="search-wrap">
@@ -176,13 +258,18 @@ function App() {
             {filtered.map((p) => (
               <button
                 key={p.id}
-                className="card"
-                onClick={() => setSelected(p)}
+                className="card card--type"
+                style={getCardStyleByType(p.types[0])}
+                onClick={() => {
+                  setSelected(p);
+                  notificarConsulta(p);
+                }}
                 title="Ver estadísticas"
               >
                 <img src={p.image} alt={p.name} />
-                <h3>#{String(p.id).padStart(3, "0")} {p.name.toUpperCase()}</h3>
-
+                <h3>
+                  #{String(p.id).padStart(3, "0")} {p.name.toUpperCase()}
+                </h3>
                 {/* Chips por tipo */}
                 <div className="type-row">
                   {p.types.length
@@ -221,10 +308,13 @@ function App() {
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
+            style={
+              selected?.types?.[0]
+                ? { borderTop: `6px solid ${TYPE_GRADIENTS[selected.types[0]]?.[1] || "#e3350d"}` }
+                : undefined
+            }
           >
-            <button className="close" onClick={() => setSelected(null)}>
-              ✖
-            </button>
+            <button className="close" onClick={() => setSelected(null)}>✖</button>
 
             <div className="modal-header">
               <img src={selected.image} alt={selected.name} />

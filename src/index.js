@@ -16,6 +16,11 @@ root.render(
 
 // 🚀 Activa el Service Worker para modo offline
 serviceWorkerRegistration.register();
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/service-worker.js")
+    .then(() => console.log("Service Worker registrado 🚀"));
+}
+
 
 // 📊 (Opcional) Para medir el rendimiento
 reportWebVitals();

@@ -126,3 +126,16 @@ input:focus {
 /* Stats (usa tus reglas existentes y sumo icono) */
 .stat-name { display: flex; align-items: center; gap: 8px; }
 .stat-icon { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; }
+
+
+/* Realza texto con sombra sutil cuando el fondo es colorido */
+.card--type h3,
+.card--type .type {
+  text-shadow: 0 1px 1px rgba(0,0,0,.15);
+}
+
+/* Si el gradiente es muy claro, mantenemos la caja y borde para profundidad */
+.card--type {
+  border: 1px solid rgba(0,0,0,.06);
+  box-shadow: 0 6px 14px rgba(16,24,40,0.06);
+}
